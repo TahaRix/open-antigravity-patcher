@@ -1,0 +1,31 @@
+VERSION = "1.3.9"
+MIN_AG_VERSION = "2.5.5"
+MIN_ANTIGRAVITY_VERSION = "2.15.0"
+DOWNLOAD_URL = "https://antigravity.google/download"
+
+# Developer Branding & Socials
+DEVELOPER_NAME = "TahaRix"
+DEVELOPER_TITLE = "TahaRix (طاها ریکس)"
+WEBSITE_URL = "https://taharix.dev"
+TELEGRAM_ID = "t.me/TahaRix"
+TELEGRAM_ID_URL = "https://t.me/TahaRix"
+TELEGRAM_CHANNEL = "t.me/TahaRixCH"
+TELEGRAM_CHANNEL_URL = "https://t.me/TahaRixCH"
+GITHUB_REPO = "TahaRix/open-antigravity-patcher"
+GITHUB_URL = f"https://github.com/{GITHUB_REPO}"
+
+# Windows Registry GUID for Antigravity IDE
+AG_REGISTRY_SUBKEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{AA73B3E3-C6C8-45C8-B1DC-4AE56C751432}_is1"
+
+CSI = "\x1b["
+COLOR_RESET = CSI + "0m"
+COLOR_CYAN = CSI + "36m"
+COLOR_GREEN = CSI + "32m"
+COLOR_YELLOW = CSI + "33m"
+COLOR_RED = CSI + "31m"
+COLOR_BOLD = CSI + "1m"
+COLOR_DIM = CSI + "2m"
+COLOR_GRAY = CSI + "90m"
+COLOR_WHITE = CSI + "97m"
+COLOR_MAGENTA = CSI + "35m"
+COLOR_UNDERLINE = CSI + "4m"
