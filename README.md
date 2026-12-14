@@ -22,7 +22,7 @@
 این ابزار از تمامی محصولات اکوسیستم آنتی‌گراویتی پشتیبانی می‌کند:
 1. **Antigravity IDE** (محیط توسعه رسمی بر پایه VS Code)
 2. **Antigravity CLI (`agy`)** (ابزار قدرتمند خط فرمان ترمینال)
-3. **Antigravity 2.0 (`language_server`)** (سرور زبان اختصاصی بر پایه Go)
+3. **Antigravity 2.0 و نسخه‌های جدیدتر تا `2.40.0` (`language_server`)** (سرور زبان اختصاصی بر پایه Go)
 4. **افزونه رسمی Google Antigravity در VS Code**
 
 ### ✨ قابلیت‌ها و بهینه‌سازی‌های این نسخه:
@@ -31,6 +31,8 @@
 * **شناسایی خودکار مسیرهای سیستم در لینوکس و ویندوز:** بدون نیاز به وارد کردن دستی مسیر فایل‌ها (`~/.local/bin/agy`, `/opt/antigravity`, ...).
 * **عدم نیاز به دسترسی Root / sudo برای برنامه‌های محلی کاربر.**
 * **سیستم پشتیبان‌گیری خودکار و امن (`.agybak`):** امکان بازگردانی فایل‌های اصلی به حالت اولیه در هر زمان با یک کلیک.
+* **پشتیبانی از Antigravity 2.40.0:** تشخیص خودکار نسخه نصب‌شده، انتخاب gate جدید برای `2.40.0+` و حفظ gate قدیمی برای نسخه‌های پایین‌تر.
+* **پشتیبانی معماری‌های مختلف:** Windows x64/x86/ARM64، Linux x64/ARM64 و macOS Universal2.
 * **بدون تلمتری، بدون کلید یا وابستگی‌های پنهان:** کاملاً متن‌باز و امن.
 
 ---
@@ -42,8 +44,8 @@
 ### Supported Targets:
 - **Antigravity IDE:** Patches `main.js` to enable internal developer mode (`isGoogleInternal = true`).
 - **Antigravity CLI (`agy`):** Patches Go machine code gates (`eligibility screen`, `hasValidAuth`, and `print-mode rcx check`).
-- **Antigravity 2.0 (`language_server`):** Patches the native language server binary.
-- **VS Code Extension (`google.google-antigravity`):** Patches both the extension JavaScript bundle and the companion `agy` binary.
+- **Antigravity 2.0 and newer, including `2.40.0` (`language_server`):** Detects the installed version and selects the matching x64/ARM64 gate, preserving legacy gate support.
+- **VS Code Extension (`google.google-antigravity`):** Patches the downloaded companion `agy` binary and restores it from backup.
 
 ---
 
@@ -71,7 +73,7 @@ python3 main.py
 ```
 
 ### ویندوز (Windows)
-1. آخرین فایل اجرایی `Open_AG_Patcher_Windows_x64.exe` را از تب [Releases](https://github.com/TahaRix/open-antigravity-patcher/releases) دانلود کنید.
+1. مناسب‌ترین فایل اجرایی را از [Releases](https://github.com/TahaRix/open-antigravity-patcher/releases): `Windows_x64.exe`, `Windows_x86.exe` یا `Windows_arm64.exe` دانلود کنید.
 2. روی فایل راست‌کلیک کرده و **Run as Administrator** را انتخاب کنید.
 3. در منوی بازشده گزینه مورد نظر را انتخاب نمایید.
 
@@ -86,7 +88,7 @@ python main.py
 
 ## 🛠️ ساخت باینری از سورس (Build from Source)
 
-اگر تمایل دارید خودتان فایل اجرایی را کامپایل کنید:
+اگر تمایل دارید خودتان فایل اجرایی را کامپایل کنید. نسخه فعلی پچر `2.40.0` است:
 
 ### لینوکس:
 ```bash
@@ -115,10 +117,10 @@ pyinstaller --onefile --uac-admin --icon=icon.ico --name="Open_AG_Patcher_Window
 ## 🤖 GitHub Actions CI/CD
 
 این ریپازیتوری مجهز به پایپ‌لاین خودکار **GitHub Actions** است:
-با هر `push` یا ساخت `tag`، باینری‌های تمام پلتفرم‌ها به صورت اتوماتیک کامپایل می‌شوند:
-* Windows (x64 & ARM64)
-* Linux (x64 & ARM64)
-* macOS (Universal2 - Intel & Apple Silicon)
+با هر `push` یا ساخت `tag`، باینری‌های پشتیبانی‌شده به صورت اتوماتیک کامپایل می‌شوند:
+* Windows x64, x86 & ARM64
+* Linux x64 & ARM64
+* macOS Universal2 (Intel و Apple Silicon)
 
 ---
 
