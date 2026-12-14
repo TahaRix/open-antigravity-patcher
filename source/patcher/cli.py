@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sys
 import webbrowser
 import locale
@@ -159,7 +159,7 @@ def prompt_yn(question):
 
 
 def confirmed(question):
-    """Возвращает True, если пользователь ответил 'y'."""
+    """Return True if the user answered 'y'."""
     return prompt_yn(question) in ("y", "yes", "\u0434", "\u0434\u0430")
 
 
@@ -221,7 +221,7 @@ def offer_download_and_block(software_name="Antigravity", target_type=None):
 
 
 def _kv(label, value_text, value_color):
-    """Отформатированная пара ключ/значение с выравниванием меток."""
+    """Return a formatted key/value pair with aligned labels."""
     print(f"      {label:<9}{color(value_text, value_color)}")
 
 
@@ -229,7 +229,6 @@ def print_target_info(main_js_path, manager_path="", agy_path="", vscode_path=""
     if show_search_line:
         info("Searching for installations...")
 
-    # 1. Antigravity IDE Info
     print_menu_section("ANTIGRAVITY IDE")
     _kv("Target:", main_js_path if main_js_path else "Not found", COLOR_CYAN)
     if main_js_path and os.path.exists(main_js_path):
@@ -255,7 +254,6 @@ def print_target_info(main_js_path, manager_path="", agy_path="", vscode_path=""
 
     print()
 
-    # 2. Antigravity 2.0 Info
     print_menu_section("ANTIGRAVITY 2.0")
     _kv("Target:", manager_path if manager_path else "Not found", COLOR_CYAN)
     if manager_path and os.path.isfile(manager_path):
@@ -275,7 +273,6 @@ def print_target_info(main_js_path, manager_path="", agy_path="", vscode_path=""
 
     print()
 
-    # 3. Antigravity CLI Info
     print_menu_section("ANTIGRAVITY CLI")
     _kv("Target:", agy_path if agy_path else "Not found", COLOR_CYAN)
     if agy_path and os.path.isfile(agy_path):
@@ -290,7 +287,6 @@ def print_target_info(main_js_path, manager_path="", agy_path="", vscode_path=""
 
     print()
 
-    # 4. Antigravity VS Code Extension Info (extension.js + бинарь agy)
     print_menu_section("ANTIGRAVITY VS CODE EXTENSION")
     _kv("Target:", vscode_path if vscode_path else "Not found", COLOR_CYAN)
     if vscode_path and os.path.isfile(vscode_path):
@@ -366,29 +362,25 @@ def redraw_main_screen(main_js_path, manager_path="", agy_path="", vscode_path="
 
 
 def set_vscode_path(new_path):
-    """Колбэк для do_patch_vscode_flow — обновляет локальную переменную vscode_path
-    в кадре run_cli (через sys._getframe)."""
+    """Callback for do_patch_vscode_flow that updates the vscode_path local
+    in the run_cli frame through sys._getframe()."""
     frame = sys._getframe(2)
     if frame.f_code.co_name == "run_cli":
         frame.f_locals["vscode_path"] = new_path
 
 
 def set_vscode_agy_path(new_path):
-    """Колбэк для do_patch_vscode_flow — обновляет локальную переменную vscode_agy_path
-    в кадре run_cli (через sys._getframe)."""
+    """Callback for do_patch_vscode_flow that updates the vscode_agy_path local
+    in the run_cli frame through sys._getframe()."""
     frame = sys._getframe(2)
     if frame.f_code.co_name == "run_cli":
         frame.f_locals["vscode_agy_path"] = new_path
 
 
 def do_patch_vscode_flow(vscode_path, vscode_agy_path, set_js_cb=None, set_agy_cb=None):
-    """Патчит расширение google.google-antigravity (extension.js) и бинарь
-    ~/.gemini/bin/antigravity (agy) через agy-патчер.
-
-    Патч блокируется, пока не найдены ОБА файла: extension.js и бинарь agy."""
+    """Patch the ~/.gemini/bin/agy binary for the Antigravity extension."""
     from patcher.agy.patcher import do_patch_agy
 
-    # --- 0. Предварительный поиск: оба файла должны существовать ---
     if not vscode_path or not os.path.isfile(vscode_path):
         vscode_path = find_extension_js()
         if vscode_path and set_js_cb:
@@ -399,25 +391,12 @@ def do_patch_vscode_flow(vscode_path, vscode_agy_path, set_js_cb=None, set_agy_c
         if vscode_agy_path and set_agy_cb:
             set_agy_cb(vscode_agy_path)
 
-    missing = []
-    if not vscode_path or not os.path.isfile(vscode_path):
-        missing.append("extension.js (VS Code extension 'google.google-antigravity')")
     if not vscode_agy_path or not os.path.isfile(vscode_agy_path):
-        missing.append(f"agy binary ({describe_gemini_binary_path()})")
-
-    if missing:
-        err("Antigravity VS Code Patch blocked — required files not found:")
-        for m in missing:
-            err(f"  - {m}")
-        hint("Install the 'Google Antigravity' extension in VS Code first")
-        hint("(Extensions view -> search 'Antigravity' -> Install),")
-        hint("run it once — it downloads the binary to ~/.gemini/bin automatically.")
+        err("Antigravity VS Code binary not found.")
+        hint(f"Expected: {describe_gemini_binary_path()}")
+        hint("Install the Google Antigravity extension and run it once.")
         return False
 
-    # --- 1. Патчим extension.js ---
-    do_patch_vscode(vscode_path)
-
-    # --- 2. Патчим бинарь ~/.gemini/bin/antigravity (agy-патчем) ---
     print()
     info(f"Found downloaded binary: {color(vscode_agy_path, COLOR_CYAN)}")
     do_patch_agy(vscode_agy_path)
@@ -432,12 +411,10 @@ def run_cli():
     vscode_agy_path = ""
     searched = False
 
-    # 1. Проверяем аргументы командной строки
     if len(sys.argv) > 1:
         args = [a for a in sys.argv[1:] if a not in ("--rollback", "-r")]
         if args:
             arg = " ".join(args)
-            # Пытаемся определить тип цели
             ide_path = resolve_target_path(arg)
             if ide_path and os.path.isdir(ide_path):
                 ide_path = find_main_js(ide_path)
@@ -445,22 +422,16 @@ def run_cli():
             if ide_path and os.path.isfile(ide_path) and ide_path.endswith("main.js"):
                 main_js_path = ide_path
             else:
-                # Пробуем как Antigravity 2.0 (Manager / language_server)
                 mgr_path = resolve_manager_path(arg)
                 if mgr_path and os.path.isfile(mgr_path):
                     manager_path = mgr_path
                 else:
-                    # Пробуем как CLI (agy)
                     agy_p = resolve_agy_path(arg)
                     if agy_p and os.path.isfile(agy_p):
                         agy_path = agy_p
                     else:
                         err(f"Provided path does not exist or invalid: {arg}")
 
-    # 2-3. Авто-поиск в системе (мод 1.3.9: по каждой цели отдельно).
-    # Раньше поиск срабатывал только когда ВСЕ три пути пусты: запуск
-    # `main.py <ide-path>` оставлял agy/manager пустыми навсегда и пункт 3
-    # отвечал "CLI path is not set". Теперь добираем недостающее всегда.
     if not main_js_path:
         local = os.path.join(os.getcwd(), "main.js")
         if os.path.exists(local):
@@ -480,8 +451,6 @@ def run_cli():
         if not agy_path:
             agy_path = find_agy_binary()
 
-    # VS Code extension и его бинарь agy ищем всегда — независимо от того,
-    # найдены ли остальные цели (это отдельный продукт со своей директорией).
     if not vscode_path or not vscode_agy_path:
         if not searched:
             info("Searching for installations...")
@@ -490,7 +459,6 @@ def run_cli():
         if not vscode_agy_path:
             vscode_agy_path = find_gemini_antigravity_binary()
 
-    # Если ничего не нашли вообще, даем выбор между открытием страницы загрузки и вводом пути
     if not main_js_path and not manager_path and not agy_path:
         warn("No installations found automatically.")
         hint(f"Download URL: {color(DOWNLOAD_URL, COLOR_CYAN)}")
@@ -526,7 +494,6 @@ def run_cli():
                         if agy_p and os.path.isfile(agy_p):
                             agy_path = agy_p
 
-    # Auto-check for updates on startup
     check_for_updates(silent=True)
 
     redraw_main_screen(main_js_path, manager_path, agy_path, vscode_path=vscode_path,
@@ -537,13 +504,13 @@ def run_cli():
         print_menu_row("1", "Antigravity IDE patch", "bypass region lock (isGoogleInternal)", COLOR_GREEN)
         print_menu_row("2", "Antigravity 2.0 patch", "patch language_server binary", COLOR_GREEN)
         print_menu_row("3", "Antigravity CLI (agy) patch", "unlock agy tool", COLOR_GREEN)
-        print_menu_row("4", "Antigravity VS Code Patch", "patch google.google-antigravity extension.js + agy binary", COLOR_GREEN)
+        print_menu_row("4", "Antigravity VS Code Patch", "patch google.google-antigravity agy binary", COLOR_GREEN)
 
         print_menu_section("RESTORE")
         print_menu_row("5", "Antigravity IDE", "from backup", COLOR_YELLOW)
         print_menu_row("6", "Antigravity 2.0", "from backup", COLOR_YELLOW)
         print_menu_row("7", "Antigravity CLI", "from backup", COLOR_YELLOW)
-        print_menu_row("8", "Antigravity VS Code extension", "from backup", COLOR_YELLOW)
+        print_menu_row("8", "Antigravity VS Code binary", "from backup", COLOR_YELLOW)
 
         print_menu_section("TOOLS")
         print_menu_row("9", "Check for updates", "check GitHub releases", COLOR_CYAN)
@@ -561,7 +528,6 @@ def run_cli():
         if choice == "0":
             return
 
-        # Пустой ввод — не выходим, просто перерисовываем меню
         if choice == "":
             redraw_main_screen(main_js_path, manager_path, agy_path, vscode_path,
                                vscode_agy_path, show_search_line=searched)
@@ -591,7 +557,6 @@ def run_cli():
                     do_patch(main_js_path, show_search_line=searched)
         elif choice == "2":
             if not manager_path or not os.path.isfile(manager_path):
-                # Мод 1.3.9: повторный поиск прямо перед патчем.
                 try:
                     manager_path = find_manager_binary() or manager_path
                 except Exception:
@@ -606,7 +571,6 @@ def run_cli():
                     do_patch_manager(manager_path)
         elif choice == "3":
             if not agy_path or not os.path.isfile(agy_path):
-                # Мод 1.3.9: повторный поиск — лечит "CLI path is not set".
                 try:
                     agy_path = find_agy_binary() or agy_path
                 except Exception:

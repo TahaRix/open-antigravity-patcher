@@ -1,4 +1,4 @@
-import random
+﻿import random
 
 from patcher.utils.console import warn, hint, color, COLOR_CYAN
 
@@ -27,8 +27,6 @@ def confirm_with_captcha(message):
         bool: True if the user solved the CAPTCHA, False if they cancelled
         (empty input or KeyboardInterrupt).
     """
-    # Local import avoids a circular dependency: captcha.py is used by
-    # patcher modules, while cli.py imports those same modules.
     from patcher.cli import _read_console_line
 
     warn("Warning: this file appears to be already patched.")

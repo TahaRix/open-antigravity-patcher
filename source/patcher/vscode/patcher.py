@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 import shutil
 import filecmp
@@ -24,22 +24,14 @@ from patcher.utils.update import handle_patch_failure
 
 BAK_EXT = ".vscodebak"
 
-# ---------------------------------------------------------------------------
-# PART 1 — маркер и оригинальная строка в extension.js
 PART1_ANCHOR = "outputChannel.appendLine('[INSTALL] Checking Antigravity releases...');"
 
-# Гибкий regex для PART 1: допускает разные кавычки и пробелы, но требует
-# ПОЛНЫЙ вызов appendLine — вместе с закрывающей скобкой и опциональной ';'.
-# Это гарантирует, что вставка попадёт ПОСЛЕ вызова, а не внутри него.
-# Группа 1 — весь вызов целиком (точка вставки = m.end(1)).
 PART1_ANCHOR_RE = re.compile(
-    r"(outputChannel\s*\.\s*appendLine\s*\(\s*"            # outputChannel.appendLine(
-    r"(['\"])\[INSTALL\]\s*Checking Antigravity releases[^'\"]*\2"  # 'строка-маркер'
-    r"\s*\)\s*;?)"                                         # ) или );
+    r"(outputChannel\s*\.\s*appendLine\s*\(\s*"
+    r"(['\"])\[INSTALL\]\s*Checking Antigravity releases[^'\"]*\2"
+    r"\s*\)\s*;?)"
 )
 
-# Инъекция: если бинарь уже скачан (targetPathOverride или ~/.gemini/bin),
-# пропускаем проверку версии и повторное скачивание.
 PART1_INJECT = (
     "{const __primary=options.targetPathOverride||getInstalledTargetPath();"
     "const __candidates=[__primary,"
@@ -49,11 +41,6 @@ PART1_INJECT = (
     "Skipping version check and re-download.');return __p;}}}"
 )
 
-# PART 2 — строка проверки смены канала заменяется на константу false,
-# чтобы расширение не считало канал изменённым и не перекачивало бинарь.
-# Строгий regex: ровно три идентификатора (manifestFetched, lastInstalledUrl,
-# releaseBaseUrl) в известном порядке — не цепляет посторонние выражения вида
-# `const X = a && b !== c;`.
 PART2_RE = re.compile(
     r"const\s+isChannelChanged\s*=\s*"
     r"manifestFetched\s*&&\s*lastInstalledUrl\s*!==\s*releaseBaseUrl\s*;"
@@ -63,12 +50,12 @@ PART2_REPLACEMENT = "const isChannelChanged = false;"
 
 
 def is_already_patched(content):
-    """True, если обе части патча уже применены к extension.js."""
+    """Return True if both patch parts are already applied to extension.js."""
     return (PART1_INJECT in content) and ("const isChannelChanged = false;" in content)
 
 
 def _apply_part1(content):
-    """Возвращает (новый_контент, статус). Статус: 'applied'|'already'|'not-found'."""
+    """Return (new_content, status). Status is 'applied', 'already', or 'not-found'."""
     if PART1_INJECT in content:
         return content, "already"
     m = PART1_ANCHOR_RE.search(content)
@@ -76,7 +63,6 @@ def _apply_part1(content):
         insert_at = m.end(1)
         new_content = content[:insert_at] + PART1_INJECT + content[insert_at:]
         return new_content, "applied"
-    # Фолбэк: точный поиск по маркеру (на случай экзотического форматирования)
     idx = content.find(PART1_ANCHOR)
     if idx == -1:
         return content, "not-found"
@@ -86,10 +72,8 @@ def _apply_part1(content):
 
 
 def _apply_part2(content):
-    """Возвращает (новый_контент, статус)."""
+    """Return (new_content, status)."""
     if PART2_DONE_RE.search(content):
-        # Уже пропатчено; но если рядом остался оригинальный вариант — это другой
-        # экземпляр, обрабатываем его ниже.
         new_content, n = PART2_RE.subn(PART2_REPLACEMENT, content)
         if n:
             return new_content, "applied"
@@ -114,7 +98,7 @@ def _make_backup(path):
 
 
 def do_patch_vscode(extension_js_path):
-    """Патчит extension.js расширения google.google-antigravity (PART 1 + PART 2)."""
+    """Patch google.google-antigravity extension.js (PART 1 and PART 2)."""
     from patcher.cli import confirmed
 
     if not extension_js_path or not os.path.isfile(extension_js_path):
@@ -150,7 +134,6 @@ def do_patch_vscode(extension_js_path):
         hint("extension.js already patched (both parts).")
         if not confirmed("Apply patch anyway?"):
             return True
-        # re-patch: пересобираем из бэкапа, если он есть, иначе просто продолжаем
         bak = path + BAK_EXT
         if os.path.isfile(bak):
             try:
@@ -207,19 +190,26 @@ def do_patch_vscode(extension_js_path):
 
 
 def do_restore_vscode(extension_js_path):
-    """Восстанавливает extension.js из бэкапа .vscodebak, а также бинарь
-    в ~/.gemini/bin (antigravity/agy) из его .agybak, если тот был пропатчен
-    пунктом 'Antigravity VS Code Patch'."""
     from patcher.cli import confirmed
 
+    from patcher.vscode.discovery import find_gemini_antigravity_binary
+    from patcher.agy.patcher import do_restore_agy
+
+    gemini_bin = find_gemini_antigravity_binary()
+    if gemini_bin and os.path.exists(gemini_bin + ".agybak"):
+        print()
+        info(f"Found patched binary backup: {color(gemini_bin, COLOR_CYAN)}")
+        do_restore_agy(gemini_bin)
+    elif gemini_bin:
+        hint(f"Binary {os.path.basename(gemini_bin)} in ~/.gemini/bin has no backup - nothing to restore.")
+
     if not extension_js_path or not os.path.isfile(extension_js_path):
-        err("Antigravity VS Code extension.js not found.")
         return
 
     path = extension_js_path
     bak = path + BAK_EXT
     if not os.path.exists(bak):
-        warn(f"No backup for {os.path.basename(path)} (nothing to restore).")
+        warn(f"No backup for {os.path.basename(path)} (no JS restore available).")
         return
 
     try:
@@ -230,10 +220,8 @@ def do_restore_vscode(extension_js_path):
         return
 
     if not is_already_patched(content):
-        warn("extension.js is not patched — skipping restore (backup may be a different build).")
-        if not confirmed("Restore from backup anyway?"):
-            hint("Restore cancelled.")
-            return
+        warn("extension.js is not patched - skipping JS restore.")
+        return
 
     if not confirmed("Restore Antigravity VS Code extension.js from backup?"):
         hint("Restore cancelled.")
@@ -259,15 +247,3 @@ def do_restore_vscode(extension_js_path):
         panel_rows.append(("After", f"{hash_after[:8]}...{hash_after[56:]}"))
     print_panel("RESTORE COMPLETE", panel_rows)
     hint("Reload VS Code window (Developer: Reload Window) for the change to take effect.")
-
-    # --- Восстановление бинаря в ~/.gemini/bin (пропатчен agy-патчером) ---
-    from patcher.vscode.discovery import find_gemini_antigravity_binary
-    from patcher.agy.patcher import do_restore_agy
-
-    gemini_bin = find_gemini_antigravity_binary()
-    if gemini_bin and os.path.exists(gemini_bin + ".agybak"):
-        print()
-        info(f"Found patched binary backup: {color(gemini_bin, COLOR_CYAN)}")
-        do_restore_agy(gemini_bin)
-    elif gemini_bin:
-        hint(f"Binary {os.path.basename(gemini_bin)} in ~/.gemini/bin has no backup — nothing to restore.")

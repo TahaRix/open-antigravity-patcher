@@ -1,4 +1,4 @@
-from patcher.vscode.discovery import (
+﻿from patcher.vscode.discovery import (
     find_extension_dir,
     find_extension_js,
     resolve_extension_path,

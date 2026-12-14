@@ -1,10 +1,10 @@
-import os
+﻿import os
 import stat
 import tempfile
 
 
 def fsync_dir(dirpath):
-    """Синхронизировать директорию для надёжности переименования."""
+    """Synchronize the directory to make replacement durable."""
     if os.name == "nt":
         return
 
@@ -21,17 +21,16 @@ def fsync_dir(dirpath):
 
 def atomic_replace_posix(path, data, meta_source=None):
     """
-    Атомарная замена файла на POSIX-системах с безопасным временным файлом.
+    Atomically replace a POSIX file through a secure temporary file.
 
     Args:
-        path: Целевой путь файла
-        data: Байтовые данные для записи
-        meta_source: Файл-источник для метаданных (владелец, права).
-                     По умолчанию используется path.
+        path: Target file path
+        data: Bytes to write
+        meta_source: Source file for metadata (owner and permissions).
+                     Defaults to path.
     """
     path = os.path.abspath(path)
 
-    # Запрещаем работу с символическими ссылками
     if os.path.islink(path):
         raise ValueError("Refusing to patch symlink")
 
@@ -44,7 +43,6 @@ def atomic_replace_posix(path, data, meta_source=None):
     st = os.stat(meta_source)
     directory = os.path.dirname(path)
 
-    # Безопасное создание временного файла с O_EXCL
     fd, tmp_path = tempfile.mkstemp(
         prefix=f".{os.path.basename(path)}.",
         suffix=".tmp",
@@ -57,25 +55,19 @@ def atomic_replace_posix(path, data, meta_source=None):
             f.flush()
             os.fsync(f.fileno())
 
-            # Сохраняем владельца ДО chmod (chown может сбросить setuid/setgid)
             try:
                 os.fchown(f.fileno(), st.st_uid, st.st_gid)
             except OSError:
-                # Может не хватить прав, это не всегда критично
                 pass
 
-            # Применяем права из оригинального файла
             os.fchmod(f.fileno(), stat.S_IMODE(st.st_mode))
 
-        # Атомарная замена
         os.replace(tmp_path, path)
 
-        # Синхронизируем директорию
         fsync_dir(directory)
 
-        tmp_path = None  # Помечаем как успешно заменённый
+        tmp_path = None
     finally:
-        # Удаляем временный файл при ошибке
         if tmp_path is not None:
             try:
                 os.unlink(tmp_path)
@@ -85,46 +77,40 @@ def atomic_replace_posix(path, data, meta_source=None):
 
 def validate_patch_params(bdata, patches):
     """
-    Валидация параметров патчей перед применением.
+    Validate patch parameters before applying them.
 
     Args:
-        bdata: bytearray с данными файла
-        patches: список патчей в формате (offset, gate_object)
+        bdata: File data as a bytearray
+        patches: Patch list in (offset, gate_object) format
 
     Raises:
-        ValueError: если параметры патча некорректны
+        ValueError: If the patch parameters are invalid
     """
     for off, g in patches:
-        # Проверка на отрицательное смещение
         if off < 0:
             raise ValueError(f"Negative offset: {off}")
 
         fix = g.fix
 
-        # Если есть оригинальные байты для проверки
         if hasattr(g, "orig"):
             orig = g.orig
 
-            # Патч не должен менять размер файла
             if len(fix) != len(orig):
                 raise ValueError(
                     f"Patch changes file size: orig={len(orig)}, fix={len(fix)}"
                 )
 
-            # Проверка выхода за границы файла
             if off + len(orig) > len(bdata):
                 raise ValueError(
                     f"Patch offset out of bounds: offset={off}, "
                     f"patch_size={len(orig)}, file_size={len(bdata)}"
                 )
 
-            # Проверка соответствия оригинальных байтов
             if bdata[off:off + len(orig)] != orig:
                 raise ValueError(
                     f"Original bytes mismatch at offset {off}"
                 )
         else:
-            # Без оригинала хотя бы проверяем границы
             if off + len(fix) > len(bdata):
                 raise ValueError(
                     f"Patch offset out of bounds: offset={off}, "
@@ -134,19 +120,17 @@ def validate_patch_params(bdata, patches):
 
 def apply_patches_to_data(bdata, patches):
     """
-    Применение патчей к bytearray с валидацией.
+    Apply patches to a bytearray after validation.
 
     Args:
-        bdata: bytearray с данными файла
-        patches: список патчей в формате (offset, gate_object)
+        bdata: File data as a bytearray
+        patches: Patch list in (offset, gate_object) format
 
     Returns:
-        bytearray: модифицированные данные
+        bytearray: Modified data
     """
-    # Валидация всех патчей перед применением
     validate_patch_params(bdata, patches)
 
-    # Применяем патчи
     for off, g in patches:
         if hasattr(g, "orig"):
             bdata[off:off + len(g.orig)] = g.fix

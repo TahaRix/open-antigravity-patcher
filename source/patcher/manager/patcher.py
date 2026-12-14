@@ -1,4 +1,4 @@
-import os
+﻿import os
 import re
 import sys
 import errno
@@ -89,15 +89,17 @@ class MultiGate:
         raise err or LookupError("no gate signature matched")
 
 
-# language_server.exe / language_server (Go binary) auth validator gate:
-# cmp byte[rax+8],0 ; je short  ->  mov byte[rax+8],1 ; nop*2 (x64)
-# ldrb w3,[x0,#8] ; tbz w3,#0,skip  ->  mov w3,#1 ; strb w3,[x0,#8] (arm64)
-# (hasValidAuth=true)
-# (wildcarded/re.S displacements)
 
-# mov r64, [rsp + disp8|disp32]
 _LOAD_RSP = rb"\x48\x8b[\x80-\xbf]\x24....|\x48\x8b[\x40-\x7f]\x24."
 _STORE_RAX_60 = rb"\x48\x89[\x40-\x7f]\x60"
+
+MANAGER_GATE_X64_LEGACY = Gate(
+    rb"\x80\x78\x08\x00\x74.\x48\x8b.\x24.\x48\x89.\x60",
+    rb"\xc6\x40\x08\x01\x90\x90\x48\x8b.\x24.\x48\x89.\x60",
+    b"\xc6\x40\x08\x01\x90\x90",
+    offset=0,
+    desc="hasValidAuth=true (legacy x64)",
+)
 
 MANAGER_GATE_X64 = Gate(
     rb"\x80\x78\x08\x00\x74.(?:" + _LOAD_RSP + rb")" + _STORE_RAX_60,
@@ -107,10 +109,6 @@ MANAGER_GATE_X64 = Gate(
     desc="hasValidAuth=true (x64)",
 )
 
-# arm64: force hasValidAuth and remove the token-attachment branch.
-#   ldrb w3,[x0,#8] ; tbz w3,#0,skip  ->  mov w3,#1 ; strb w3,[x0,#8]
-# The branch displacement spans the low byte, so accept every encoding that keeps
-# Rt=w3. Builds use either one or two setup instructions before the token stp.
 _ARM64_TBZ_W3_BIT0 = rb"[\x03\x23\x43\x63\x83\xa3\xc3\xe3]..\x36"
 _ARM64_TOKEN_SETUP = rb"(?:....){1,2}\x03\x10\x06\xa9"
 MANAGER_GATE_ARM64 = Gate(
@@ -121,6 +119,7 @@ MANAGER_GATE_ARM64 = Gate(
     desc="hasValidAuth=true (arm64)",
 )
 
+MANAGER_GATE_LEGACY = MultiGate(MANAGER_GATE_X64_LEGACY, MANAGER_GATE_ARM64, desc="hasValidAuth=true")
 MANAGER_GATE = MultiGate(MANAGER_GATE_X64, MANAGER_GATE_ARM64, desc="hasValidAuth=true")
 
 
@@ -142,8 +141,6 @@ def check_antigravity_version(asar_path):
 
 @contextlib.contextmanager
 def _scan_data(f):
-    # Reading a modified signed Mach-O through mmap can cause an uncatchable
-    # CODESIGNING SIGKILL on macOS, including during post-write verification.
     if sys.platform == "darwin":
         f.seek(0)
         yield f.read()
@@ -160,10 +157,10 @@ def _scan_data(f):
 
 @contextlib.contextmanager
 def _mapped(path):
-    """Read-only bytes-view для сканирования сигнатур.
+    """Read-only byte view for signature scanning.
 
-    На macOS не маппит страницы подписанного файла (SIGKILL-риск),
-    а читает через _scan_data; на остальных ОС — zero-copy mmap."""
+    On macOS, it avoids mapping signed file pages due to SIGKILL risk and
+    reads through _scan_data; other operating systems use a zero-copy mmap."""
     with open(path, "rb") as f:
         with _scan_data(f) as data:
             yield data
@@ -171,14 +168,13 @@ def _mapped(path):
 
 def is_locked(path):
     """
-    True, если файл занят (приложение запущено).
+    True if the file is locked by a running application.
 
-    На POSIX замена файла через os.replace возможна даже при работающем процессе,
-    поэтому блокирующим считаем только Windows.
+    POSIX can replace files through os.replace even while processes are using them,
+    so file locking is treated as a Windows-specific condition.
 
-    Примечание: на POSIX это не гарантирует, что файл не используется.
-    Если нужна проверка на занятость, требуется более сложная логика
-    (например, проверка процессов или файловые блокировки).
+    On POSIX, this does not guarantee that no process is using the file.
+    A more complete check would need process and file-lock inspection.
     """
     if os.name != "nt":
         return False
@@ -190,13 +186,26 @@ def is_locked(path):
         return True
 
 
+def get_manager_gate(path):
+    asar_path = find_asar_relative_to_manager(path)
+    version = read_package_json_from_asar(asar_path) if asar_path else None
+    if version:
+        try:
+            from packaging.version import Version
+            return MANAGER_GATE if Version(version) >= Version("2.40.0") else MANAGER_GATE_LEGACY
+        except Exception:
+            pass
+    return MANAGER_GATE_LEGACY
+
+
 def get_status(path):
     if not path or not os.path.isfile(path):
         return ("unknown", None)
     try:
+        gate = get_manager_gate(path)
         with _mapped(path) as d:
             try:
-                state, off, g = MANAGER_GATE.resolve(d)
+                state, off, g = gate.resolve(d)
                 return (state, g)
             except LookupError:
                 return ("unknown", None)
@@ -217,15 +226,10 @@ def _make_backup(path):
     else:
         info(f"Creating backup -> {os.path.basename(path)}{BAK_EXT}")
     if sys.platform == "darwin":
-        # Файлы внутри .app часто несут uchg-флаг: даже root получает
-        # Errno 1 Operation not permitted при copy2 без предварительного chflags.
         ensure_macos_writable(path)
     try:
         shutil.copy2(path, bak)
     except (PermissionError, OSError) as e:
-        # EPERM (errno 1) на macOS — почти всегда immutable-флаг/владелец.
-        # Одна повторная попытка после снятия флагов, затем проброс наружу,
-        # где do_patch_manager покажет понятную подсказку вместо traceback.
         need_retry = (
             sys.platform == "darwin"
             and isinstance(e, OSError)
@@ -254,7 +258,6 @@ def do_patch_manager(path):
     info(f"Target: {color(path, COLOR_CYAN)}")
     hint(f"Size: {color(format_bytes(file_size(path)), COLOR_CYAN)}")
 
-    # Проверка версии Antigravity (считывается из package.json в app.asar)
     asar_path = find_asar_relative_to_manager(path)
     if asar_path:
         ver_status, ver_str = check_antigravity_version(asar_path)
@@ -289,10 +292,11 @@ def do_patch_manager(path):
             return
 
         matched_gate = None
+        gate = get_manager_gate(path)
         try:
             with _mapped(path) as d:
                 try:
-                    kind, off, matched_gate = MANAGER_GATE.resolve(d)
+                    kind, off, matched_gate = gate.resolve(d)
                 except LookupError as e:
                     err(f"{e}")
                     handle_patch_failure()
@@ -321,11 +325,9 @@ def do_patch_manager(path):
 
         try:
             if os.name == "nt":
-                # Windows: прямая запись с проверкой блокировки
                 with open(path, "r+b") as f:
                     bdata = bytearray(f.read())
 
-                    # Валидация (offset, границы, размер) и применение патча
                     bdata = apply_patches_to_data(bdata, [(off, matched_gate)])
 
                     f.seek(0)
@@ -333,15 +335,11 @@ def do_patch_manager(path):
                     f.flush()
                     os.fsync(f.fileno())
             else:
-                # POSIX: атомарная замена через временный файл
                 with open(path, "rb") as f:
                     bdata = bytearray(f.read())
 
-                # Валидация (offset, границы, размер) и применение патча
                 bdata = apply_patches_to_data(bdata, [(off, matched_gate)])
 
-                # Атомарная замена с безопасным временным файлом
-                # (на macOS каталог .app может нести uchg — снимаем перед mkstemp)
                 if sys.platform == "darwin":
                     ensure_macos_writable(path)
                 atomic_replace_posix(path, bytes(bdata))
@@ -368,7 +366,6 @@ def do_patch_manager(path):
             handle_patch_failure()
             return
         except OSError as e:
-            # EPERM вне PermissionError (на всякий случай) — та же подсказка про sudo/флаги
             if e.errno in (errno.EPERM, errno.EACCES) and attempt == 0 and sys.platform == "darwin":
                 warn(f"Write blocked by macOS (flags/owner): {e}")
                 ensure_macos_writable(path)
@@ -436,11 +433,9 @@ def do_restore_manager(path):
         if os.name == "nt":
             shutil.copy2(bak, path)
         else:
-            # Читаем бэкап в память
             with open(bak, "rb") as f:
                 bak_data = f.read()
 
-            # Атомарная замена с метаданными из бэкапа
             atomic_replace_posix(path, bak_data, meta_source=bak)
 
         fix_posix_permissions(path)

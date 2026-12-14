@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-import sys
+﻿import sys
 import os
 
 from patcher.utils.admin import is_admin, run_as_admin
@@ -15,9 +14,6 @@ if __name__ == "__main__":
         else:
             print("  [!] Could not elevate privileges. The script may fail to modify files.")
     elif os.name == "posix" and not is_admin():
-        # Мод 1.3.9: sudo нужен только для системных путей (/usr/share, /opt,
-        # /Applications). Юзерская установка (~/.local/bin/agy, ~/Загрузки/...)
-        # патчится без root — не дёргаем пользователя лишним вопросом.
         _needs_root = False
         try:
             from patcher.utils.file import get_posix_invoking_user_home
@@ -71,9 +67,6 @@ if __name__ == "__main__":
         print("\n  [i] Exiting...")
         sys.exit(0)
     except (PermissionError, OSError) as e:
-        # Страховка от необработанного traceback как на скриншоте
-        # (бэкап language_server.agybak -> Errno 1 Operation not permitted):
-        # вместо "Failed to execute script 'main'" показываем понятную подсказку.
         print(f"\n  [!] Filesystem error: {e}")
         import sys as _sys
 

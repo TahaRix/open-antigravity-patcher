@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sys
 import ctypes
 import re
@@ -17,11 +17,11 @@ def enable_ansi():
         return True
     try:
         kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetStdHandle(-11)  # STD_OUTPUT_HANDLE
+        handle = kernel32.GetStdHandle(-11)
         mode = ctypes.c_uint32()
         if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
             return False
-        new_mode = mode.value | 0x0004  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        new_mode = mode.value | 0x0004
         if new_mode == mode.value:
             return True
         return bool(kernel32.SetConsoleMode(handle, new_mode))
@@ -66,9 +66,6 @@ def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
 
 
-# Layout constants shared by banner, menu dividers, and summary panels.
-# BANNER_INNER_WIDTH is the visible width inside a framed box.
-# MENU_WIDTH is the matching outer menu width, including the frame columns.
 BANNER_INNER_WIDTH = 47
 MENU_WIDTH = BANNER_INNER_WIDTH + 2
 
@@ -84,7 +81,6 @@ def _visible_len(text):
 
 
 
-# Shared frame helpers for the banner and operation summary panels.
 def _frame_border(left_ch, fill_ch, right_ch, accent=COLOR_CYAN):
     """Build a horizontal frame border."""
     return color(left_ch + fill_ch * BANNER_INNER_WIDTH + right_ch, accent, COLOR_BOLD)
@@ -97,7 +93,6 @@ def _frame_row(left, right="", accent=COLOR_CYAN):
     if fill < 1:
         fill = 1
     body = left_str + (" " * fill) + right + " "
-    # Correct to exact visible width in case ANSI escapes skew the padding.
     vis = _visible_len(body)
     if vis < BANNER_INNER_WIDTH:
         body = left_str + (" " * (fill + BANNER_INNER_WIDTH - vis)) + right + " "
@@ -111,7 +106,7 @@ def print_banner():
     title_left = color("Open AG Patcher", COLOR_BOLD)
     title_right = color(f"v{VERSION}", COLOR_GREEN, COLOR_BOLD)
 
-    label_col = 11  # width for aligned labels (Developer/Website/Telegram/Channel)
+    label_col = 11
     dev = color("Developer".ljust(label_col), COLOR_YELLOW) + color(DEVELOPER_NAME, COLOR_WHITE, COLOR_BOLD)
     website = color("Website".ljust(label_col), COLOR_YELLOW) + link(WEBSITE_URL, "taharix.dev", COLOR_DIM, COLOR_UNDERLINE)
     telegram = color("Telegram".ljust(label_col), COLOR_YELLOW) + link(TELEGRAM_ID_URL, TELEGRAM_ID, COLOR_DIM, COLOR_UNDERLINE)
@@ -154,7 +149,6 @@ def print_panel(title, rows, accent=COLOR_GREEN):
     print()
 
 
-# Shared marker helpers for all operation output.
 def info(msg):
     """Neutral progress/status line."""
     print(f"  [*] {msg}")
@@ -205,35 +199,34 @@ def step(name, applied, detail=""):
 
 
 def _center_line(text, width=MENU_WIDTH):
-    """Дополняет строку пробелами справа до полной ширины панели меню."""
+    """Pad a string on the right to the full menu panel width."""
     visible = _visible_len(text)
     if visible >= width:
         return text
     return text + " " * (width - visible)
 
 
-# ─── Menu UI helpers ──────────────────────────────────────────────────────────
 def print_menu_section(title):
-    """Заголовок секции меню, обведённый тонкой линией.
+    """Print a menu section title framed with thin lines.
 
-    Пример:  ── PATCH ────────────────────────────────
-    Ширина всей строки (включая ведущий ─) равна MENU_WIDTH,
-    чтобы правый край совпадал с разделителями и рамкой баннера.
+    Example: ── PATCH ────────────────────────────────
+    The full line width, including the leading divider, is MENU_WIDTH,
+    so the right edge aligns with the banner and other menu separators.
     """
     label = f" {title} "
     visible = len(label)
-    dashes = "─" * max(1, MENU_WIDTH - visible - 1)  # -1 под ведущий «─»
+    dashes = "─" * max(1, MENU_WIDTH - visible - 1)
     line = color("─", COLOR_GRAY) + color(label, COLOR_CYAN, COLOR_BOLD) + color(dashes, COLOR_GRAY)
     print(f"  {line}")
 
 
 def print_menu_row(number, label, hint="", accent=COLOR_GREEN):
-    """Строка пункта меню.
+    """Print a menu item row.
 
-    Формат:    [1]  Apply Antigravity IDE patch      Apply / enable bypass
-    number — строка-номер (может быть пустой для разделителей-подсказок).
-    hint — короткое описание справа, рисуется приглушённым цветом.
-    accent — цвет метки номера.
+    Format: [1] Apply Antigravity IDE patch Apply / enable bypass
+    number is the item number and may be empty for divider hints.
+    hint is the short description shown on the right in muted color.
+    accent is the color used for the item number.
     """
     num_part = color(f"[{number}]", accent, COLOR_BOLD) if number != "" else color("  ", COLOR_GRAY)
     label_part = color(label, COLOR_WHITE)
@@ -248,12 +241,12 @@ def print_menu_row(number, label, hint="", accent=COLOR_GREEN):
 
 
 def print_menu_divider():
-    """Тонкий горизонтальный разделитель."""
+    """Print a thin horizontal divider."""
     print(f"  {color('─' * MENU_WIDTH, COLOR_GRAY)}")
 
 
 def print_menu_footer(note=""):
-    """Подвал под списком пунктов: тёмная линия и заметка."""
+    """Print the footer below the menu list: a divider and a note."""
     print(f"  {color('─' * MENU_WIDTH, COLOR_GRAY)}")
     if note:
         print(f"  {color(note, COLOR_DIM)}")

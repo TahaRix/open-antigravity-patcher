@@ -1,4 +1,4 @@
-import os
+﻿import os
 import sys
 import glob
 import shutil
@@ -37,7 +37,6 @@ def _win_candidate_roots():
     if scoop:
         out.append(os.path.join(scoop, "apps"))
     
-    # Реестр
     try:
         import winreg
         hives = [(winreg.HKEY_CURRENT_USER, 'HKCU'), (winreg.HKEY_LOCAL_MACHINE, 'HKLM')]
@@ -89,25 +88,23 @@ def _posix_candidate_roots():
     
     if user_home:
         out.append(os.path.join(user_home, ".local/share"))
-        out.append(os.path.join(user_home, ".local/opt"))  # мод 1.3.9: портативный IDE
+        out.append(os.path.join(user_home, ".local/opt"))
     else:
         out.append(os.path.expanduser("~/.local/share"))
-        out.append(os.path.expanduser("~/.local/opt"))  # мод 1.3.9
+        out.append(os.path.expanduser("~/.local/opt"))
     return [p for p in out if p and os.path.isdir(p)]
 
 
 def find_manager_binary():
-    """Ищет бинарный файл language_server (language_server.exe на Windows)."""
+    """Find the language_server binary (language_server.exe on Windows)."""
     rel = os.path.join("resources", "bin", "language_server" + (".exe" if os.name == "nt" else ""))
     
-    # 1. Поиск в PATH через which
     w = shutil.which("language_server")
     if w:
         return w
         
     cands = []
     
-    # 2. Поиск в стандартных директориях
     if os.name == "nt":
         for root in _win_candidate_roots():
             cands += glob.glob(os.path.join(root, "*ntigravity*", rel))
@@ -119,13 +116,9 @@ def find_manager_binary():
         for root in _posix_candidate_roots():
             cands += glob.glob(os.path.join(root, "*ntigravity*", rel))
             cands += glob.glob(os.path.join(root, "*ntigravity*", "*", rel))
-            # Мод 1.3.9: сборки с суффиксом платформы
-            # (напр. language_server_linux_x64 из расширения).
             cands += glob.glob(os.path.join(root, "*ntigravity*", "resources", "app", "extensions", "antigravity", "bin", "language_server*"))
             cands += glob.glob(os.path.join(root, "antigravity-ide", "resources", "app", "extensions", "antigravity", "bin", "language_server*"))
             cands += glob.glob(os.path.join(root, "*ntigravity*", "bin", "language_server*"))
-            # macOS .app support (Resources встречается и как resources —
-            # см. /Applications/Antigravity.app/Contents/resources/bin/language_server)
             if sys.platform == "darwin":
                 cands += glob.glob(os.path.join(root, "*ntigravity*.app", "Contents", "Resources", "bin", "language_server"))
                 cands += glob.glob(os.path.join(root, "*ntigravity*.app", "Contents", "resources", "bin", "language_server"))
@@ -149,8 +142,6 @@ def resolve_manager_path(raw_path):
         name = os.path.basename(resolved).lower()
         if name in ("language_server", "language_server.exe") or name.startswith("language_server"):
             return resolved
-        # Мод 1.3.9, строго: чужой бинарь (например agy) менеджером не считаем,
-        # иначе меню показывает один файл сразу в пунктах 2.0 и CLI.
         return ""
         
     if os.path.isdir(resolved):
@@ -158,13 +149,11 @@ def resolve_manager_path(raw_path):
         path1 = os.path.join(resolved, rel)
         if os.path.isfile(path1):
             return path1
-        # macOS app contents (Resources/resources — разный регистр в сборках)
         if sys.platform == "darwin":
             for sub in ("Contents/Resources/bin/language_server", "Contents/resources/bin/language_server"):
                 path2 = os.path.join(resolved, sub)
                 if os.path.isfile(path2):
                     return path2
-        # direct bin inside
         path3 = os.path.join(resolved, "language_server" + (".exe" if os.name == "nt" else ""))
         if os.path.isfile(path3):
             return path3
