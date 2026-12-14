@@ -94,9 +94,14 @@ class MultiGate:
 # ldrb w3,[x0,#8] ; tbz w3,#0,skip  ->  mov w3,#1 ; strb w3,[x0,#8] (arm64)
 # (hasValidAuth=true)
 # (wildcarded/re.S displacements)
+
+# mov r64, [rsp + disp8|disp32]
+_LOAD_RSP = rb"\x48\x8b[\x80-\xbf]\x24....|\x48\x8b[\x40-\x7f]\x24."
+_STORE_RAX_60 = rb"\x48\x89[\x40-\x7f]\x60"
+
 MANAGER_GATE_X64 = Gate(
-    rb"\x80\x78\x08\x00\x74.\x48\x8b.\x24.\x48\x89.\x60",
-    rb"\xc6\x40\x08\x01\x90\x90\x48\x8b.\x24.\x48\x89.\x60",
+    rb"\x80\x78\x08\x00\x74.(?:" + _LOAD_RSP + rb")" + _STORE_RAX_60,
+    rb"\xc6\x40\x08\x01\x90\x90(?:" + _LOAD_RSP + rb")" + _STORE_RAX_60,
     b"\xc6\x40\x08\x01\x90\x90",
     offset=0,
     desc="hasValidAuth=true (x64)",
