@@ -191,29 +191,6 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # macOS — universal2 binary (Intel + Apple Silicon in one file)
   # ─────────────────────────────────────────────────────────────────────────────
-  build-linux-x86:
-    name: Build Linux (x86)
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Build with PyInstaller
-        run: |
-          docker run --rm --platform linux/386 -v "${PWD}:/work" -w /work/source i386/python:3.11-slim bash -lc '
-            apt-get update && apt-get install -y gcc g++ binutils &&
-            python -m pip install --upgrade pip pyinstaller packaging &&
-            python -m PyInstaller --onefile --name="Open_AG_Patcher_Linux_x86" --hidden-import=packaging --hidden-import=packaging.version --hidden-import=packaging.specifiers --hidden-import=packaging.requirements --clean main.py
-          '
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: python-linux-x86
-          path: source/dist/Open_AG_Patcher_Linux_x86
-          if-no-files-found: error
-
   build-macos-x64:
     name: Build macOS (x64)
     runs-on: macos-13
@@ -252,7 +229,7 @@ jobs:
 
   build-macos-arm64:
     name: Build macOS (arm64)
-    runs-on: macos-14-xlarge
+    runs-on: macos-14-arm64
 
     steps:
       - name: Checkout repository
@@ -333,7 +310,6 @@ jobs:
       - build-windows
       - build-windows-arm64
       - build-linux-x64
-      - build-linux-x86
       - build-linux-arm64
       - build-macos-x64
       - build-macos-arm64
