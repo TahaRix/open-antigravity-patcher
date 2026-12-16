@@ -25,6 +25,8 @@
 3. **Antigravity 2.0 و نسخه‌های جدیدتر تا `2.40.0` (`language_server`)** (سرور زبان اختصاصی بر پایه Go)
 4. **افزونه رسمی Google Antigravity در VS Code**
 
+> در باینری‌های منتشرشده‌ی `2.40.1`، ماژول AGY داخل بسته نیست؛ بنابراین برنامه بدون traceback اجرا می‌شود، اما patch باینری Antigravity CLI و VS Code در این buildها در دسترس نیست.
+
 ### ✨ قابلیت‌ها و بهینه‌سازی‌های این نسخه:
 * **حذف خطای `Eligibility check failed`:** اصلاح مستقیم گیت‌های باینری جهت جلوگیری از مسدودسازی موقعیت مکانی در حالت Print Mode (`agy -p`).
 * **فعال‌سازی `hasValidAuth` درون باینری CLI:** دور زدن اعتبارسنجی اولیه توکن‌ها.
@@ -46,6 +48,8 @@
 - **Antigravity CLI (`agy`):** Patches Go machine code gates (`eligibility screen`, `hasValidAuth`, and `print-mode rcx check`).
 - **Antigravity 2.0 and newer, including `2.40.0` (`language_server`):** Detects the installed version and selects the matching x64/ARM64 gate, preserving legacy gate support.
 - **VS Code Extension (`google.google-antigravity`):** Patches the downloaded companion `agy` binary and restores it from backup.
+
+> **Packaged build note:** The `2.40.1` release does not include the AGY module. The app starts without an import traceback, but Antigravity CLI and VS Code binary patch operations are unavailable in these packaged builds.
 
 ---
 
@@ -88,7 +92,7 @@ python main.py
 
 ## 🛠️ ساخت باینری از سورس (Build from Source)
 
-اگر تمایل دارید خودتان فایل اجرایی را کامپایل کنید. نسخه فعلی پچر `2.40.0` است:
+اگر تمایل دارید خودتان فایل اجرایی را کامپایل کنید. نسخه فعلی پچر `2.40.1` است:
 
 ### لینوکس:
 ```bash

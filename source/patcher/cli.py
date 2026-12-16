@@ -49,8 +49,35 @@ from patcher.ide.discovery import (
     resolve_target_path,
 )
 from patcher.ide.patcher import is_already_patched, do_patch, do_restore
-from patcher.agy.discovery import find_agy_binary, resolve_agy_path
-from patcher.agy.patcher import is_already_patched as is_agy_patched, do_patch_agy, do_restore_agy
+try:
+    from patcher.agy.discovery import find_agy_binary, resolve_agy_path
+    from patcher.agy.patcher import (
+        is_already_patched as is_agy_patched,
+        do_patch_agy,
+        do_restore_agy,
+    )
+    AGY_SUPPORT_AVAILABLE = True
+except ModuleNotFoundError as exc:
+    if exc.name not in ("patcher.agy", "patcher.agy.discovery", "patcher.agy.patcher"):
+        raise
+    AGY_SUPPORT_AVAILABLE = False
+
+    def find_agy_binary():
+        return ""
+
+    def resolve_agy_path(raw_path):
+        return ""
+
+    def is_agy_patched(path):
+        return False
+
+    def do_patch_agy(path):
+        err("Antigravity CLI support is not included in this build.")
+        return False
+
+    def do_restore_agy(path):
+        err("Antigravity CLI restore support is not included in this build.")
+        return False
 
 from patcher.manager.discovery import find_manager_binary, resolve_manager_path, get_antigravity_version
 from patcher.manager.patcher import is_already_patched as is_mgr_patched, do_patch_manager, do_restore_manager
@@ -379,7 +406,9 @@ def set_vscode_agy_path(new_path):
 
 def do_patch_vscode_flow(vscode_path, vscode_agy_path, set_js_cb=None, set_agy_cb=None):
     """Patch the ~/.gemini/bin/agy binary for the Antigravity extension."""
-    from patcher.agy.patcher import do_patch_agy
+    if not AGY_SUPPORT_AVAILABLE:
+        err("VS Code binary support is not included in this build.")
+        return False
 
     if not vscode_path or not os.path.isfile(vscode_path):
         vscode_path = find_extension_js()
@@ -570,7 +599,9 @@ def run_cli():
                     searched = False
                     do_patch_manager(manager_path)
         elif choice == "3":
-            if not agy_path or not os.path.isfile(agy_path):
+            if not AGY_SUPPORT_AVAILABLE:
+                err("Antigravity CLI support is not included in this build.")
+            elif not agy_path or not os.path.isfile(agy_path):
                 try:
                     agy_path = find_agy_binary() or agy_path
                 except Exception:

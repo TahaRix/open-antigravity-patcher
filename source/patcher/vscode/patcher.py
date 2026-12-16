@@ -193,13 +193,19 @@ def do_restore_vscode(extension_js_path):
     from patcher.cli import confirmed
 
     from patcher.vscode.discovery import find_gemini_antigravity_binary
-    from patcher.agy.patcher import do_restore_agy
 
     gemini_bin = find_gemini_antigravity_binary()
     if gemini_bin and os.path.exists(gemini_bin + ".agybak"):
-        print()
-        info(f"Found patched binary backup: {color(gemini_bin, COLOR_CYAN)}")
-        do_restore_agy(gemini_bin)
+        try:
+            from patcher.agy.patcher import do_restore_agy
+        except ModuleNotFoundError as exc:
+            if exc.name not in ("patcher.agy", "patcher.agy.patcher"):
+                raise
+            warn("AGY restore support is not included in this build; the binary backup was left untouched.")
+        else:
+            print()
+            info(f"Found patched binary backup: {color(gemini_bin, COLOR_CYAN)}")
+            do_restore_agy(gemini_bin)
     elif gemini_bin:
         hint(f"Binary {os.path.basename(gemini_bin)} in ~/.gemini/bin has no backup - nothing to restore.")
 
